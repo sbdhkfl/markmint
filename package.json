@@ -1,0 +1,38 @@
+{
+  "name": "markmint",
+  "version": "1.0.0",
+  "description": "Audit and repair LLM-ready Markdown: table integrity, heading structure, code fences, token budget and safe auto-fixes.",
+  "type": "module",
+  "bin": {
+    "markmint": "bin/markmint.js"
+  },
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "node bin/markmint.js check"
+  },
+  "keywords": [
+    "markdown",
+    "markitdown",
+    "llm",
+    "rag",
+    "document-conversion",
+    "linter",
+    "formatter",
+    "token-budget"
+  ],
+  "author": "sbdhkfl",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  }
+}
