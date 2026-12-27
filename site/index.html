@@ -82,24 +82,24 @@ const untouched = "* stays a bullet";
 const $ = (id) => document.getElementById(id);
 function isFence(l){ const m=/^ {0,3}(\`{3,}|~{3,})(.*)$/.exec(l); return m?{char:m[1][0],len:m[1].length}:null; }
 function isRow(l){ const t=l.trim(); return t.startsWith('|')&&t.endsWith('|'); }
-function cells(l){ let s=l.trim(); if(s.startsWith('|'))s=s.slice(1); if(s.endsWith('|'))s=s.slice(0,-1); return s.split(/(?<!\\\\)\\|/).map(c=>c.trim()); }
+function cells(l){ let s=l.trim(); if(s.startsWith('|'))s=s.slice(1); if(s.endsWith('|'))s=s.slice(0,-1); return s.split(/(?<!\\)\|/).map(c=>c.trim()); }
 function isSep(l,n){ if(!isRow(l))return false; const c=cells(l); return (n===undefined||c.length===n)&&c.length>0&&c.every(x=>/^:?-{3,}:?$/.test(x)); }
 function tokenEst(s){ return s.length?Math.max(1,Math.ceil(s.length/4)):0; }
 function analyze(text){
-  const lines=text.replace(/\\r\\n?/g,'\\n').split('\\n'); const issues=[]; const defs=new Set(); const refs=[]; const heads=[]; const seen=new Map(); let fence=null, fstart=0, tables=0;
+  const lines=text.replace(/\r\n?/g,'\n').split('\n'); const issues=[]; const defs=new Set(); const refs=[]; const heads=[]; const seen=new Map(); let fence=null, fstart=0, tables=0;
   const add=(severity,rule,line,message)=>issues.push({severity,rule,line,message});
   for(let i=0;i<lines.length;i++){
     const raw=lines[i]; const f=isFence(raw);
     if(fence){ if(f&&f.char===fence.char&&f.len>=fence.len) fence=null; continue; }
     if(f){ fence=f; fstart=i+1; continue; }
-    const def=/^ {0,3}\\[([^\\]]+)\\]:\\s+\\S+/.exec(raw); if(def)defs.add(def[1].trim().toLowerCase());
-    const h=/^(#{1,6})(\\s+|$)(.*)$/.exec(raw); const tight=!h&&/^(#{1,6})([^#\\s].*)$/.exec(raw);
-    if(h||tight){ const x=h||tight; const lvl=x[1].length; const title=(x[3]??x[2]??'').replace(/\\s+#+\\s*$/,'').trim(); heads.push({lvl}); const key=title.toLowerCase(); if(title){ if(seen.has(key)) add('warning','duplicate-heading',i+1,`Duplicate heading "${title}"`); else seen.set(key,i+1); } if(!h) add('warning','heading-space',i+1,'Missing space after heading marker'); const prev=heads[heads.length-2]; if(prev&&lvl>prev.lvl+1) add('warning','heading-jump',i+1,`Jumps from H${prev.lvl} to H${lvl}`); continue; }
+    const def=/^ {0,3}\[([^\]]+)\]:\s+\S+/.exec(raw); if(def)defs.add(def[1].trim().toLowerCase());
+    const h=/^(#{1,6})(\s+|$)(.*)$/.exec(raw); const tight=!h&&/^(#{1,6})([^#\s].*)$/.exec(raw);
+    if(h||tight){ const x=h||tight; const lvl=x[1].length; const title=(x[3]??x[2]??'').replace(/\s+#+\s*$/,'').trim(); heads.push({lvl}); const key=title.toLowerCase(); if(title){ if(seen.has(key)) add('warning','duplicate-heading',i+1,`Duplicate heading "${title}"`); else seen.set(key,i+1); } if(!h) add('warning','heading-space',i+1,'Missing space after heading marker'); const prev=heads[heads.length-2]; if(prev&&lvl>prev.lvl+1) add('warning','heading-jump',i+1,`Jumps from H${prev.lvl} to H${lvl}`); continue; }
     if(isRow(raw)){ const start=i; while(i<lines.length&&isRow(lines[i]))i++; const block=lines.slice(start,i); i--; tables++; const cols=cells(block[0]).length; if(block.length<2||!isSep(block[1],cols)) add('error','table-missing-separator',start+2,'Header is not followed by a valid separator row'); for(let r=1;r<block.length;r++){ if(r===1&&isSep(block[r],cols))continue; const c=cells(block[r]).length; if(c!==cols) add('error','table-columns',start+r+1,`Row has ${c} columns, expected ${cols}`); } continue; }
-    if(/!\\[\\s*\\]\\([^)]+\\)/.test(raw)) add('warning','image-missing-alt',i+1,'Image has empty alt text');
-    if(/\\[[^\\]]*\\]\\(\\s*\\)/.test(raw)||/\\[\\s*\\]\\([^)]+\\)/.test(raw)) add('warning','empty-link',i+1,'Link has empty text or target');
-    const rr=/\\[([^\\]]+)\\]\\[([^\\]]*)\\]/g; let m; while((m=rr.exec(raw))!==null) refs.push({id:(m[2]||m[1]).trim().toLowerCase(),line:i+1});
-    if(/[ \\t]+$/.test(raw)) add('info','trailing-spaces',i+1,'Trailing whitespace');
+    if(/!\[\s*\]\([^)]+\)/.test(raw)) add('warning','image-missing-alt',i+1,'Image has empty alt text');
+    if(/\[[^\]]*\]\(\s*\)/.test(raw)||/\[\s*\]\([^)]+\)/.test(raw)) add('warning','empty-link',i+1,'Link has empty text or target');
+    const rr=/\[([^\]]+)\]\[([^\]]*)\]/g; let m; while((m=rr.exec(raw))!==null) refs.push({id:(m[2]||m[1]).trim().toLowerCase(),line:i+1});
+    if(/[ \t]+$/.test(raw)) add('info','trailing-spaces',i+1,'Trailing whitespace');
     if(raw===''&&i>0&&lines[i-1]==='') add('info','multiple-blank-lines',i+1,'Multiple consecutive blank lines');
   }
   if(fence) add('error','unbalanced-fence',fstart,'Code fence is never closed');
@@ -111,17 +111,17 @@ function analyze(text){
   return {issues,counts,score,tokens:tokenEst(text),tables};
 }
 function fix(text){
-  const lines=text.replace(/\\r\\n?/g,'\\n').split('\\n'); const out=[]; let fence=null, i=0;
+  const lines=text.replace(/\r\n?/g,'\n').split('\n'); const out=[]; let fence=null, i=0;
   while(i<lines.length){ const raw=lines[i]; const f=isFence(raw);
     if(fence){ out.push(raw); if(f&&f.char===fence.char&&f.len>=fence.len) fence=null; i++; continue; }
-    if(f){ fence=f; out.push(raw.replace(/[ \\t]+$/,'')); i++; continue; }
+    if(f){ fence=f; out.push(raw.replace(/[ \t]+$/,'')); i++; continue; }
     if(isRow(raw)){ const start=i; while(i<lines.length&&isRow(lines[i]))i++; const block=lines.slice(start,i); const head=cells(block[0]); const cols=head.length; const sep=block.length>1&&isSep(block[1],cols)?cells(block[1]):null; out.push('| '+head.join(' | ')+' |'); out.push('| '+(sep||Array(cols).fill('---')).join(' | ')+' |'); for(let r=sep?2:1;r<block.length;r++){ const c=cells(block[r]).slice(0,cols); while(c.length<cols)c.push(''); out.push('| '+c.join(' | ')+' |'); } continue; }
-    let line=raw.replace(/[ \\t]+$/,''); const t=/^(#{1,6})([^#\\s].*)$/.exec(line); if(t) line=t[1]+' '+t[2];
-    if(/^\\s*[*+]\\s+/.test(line)) line=line.replace(/^(\\s*)[*+]\\s+/,'$1- '); out.push(line); i++;
+    let line=raw.replace(/[ \t]+$/,''); const t=/^(#{1,6})([^#\s].*)$/.exec(line); if(t) line=t[1]+' '+t[2];
+    if(/^\s*[*+]\s+/.test(line)) line=line.replace(/^(\s*)[*+]\s+/,'$1- '); out.push(line); i++;
   }
   if(fence) out.push(fence.char.repeat(fence.len));
   const col=[]; for(const l of out){ if(l===''&&col.length&&col[col.length-1]==='')continue; col.push(l); }
-  let res=col.join('\\n').replace(/^\\n+/,'').replace(/\\n+$/,''); return res.length?res+'\\n':'';
+  let res=col.join('\n').replace(/^\n+/,'').replace(/\n+$/,''); return res.length?res+'\n':'';
 }
 let lastFixed='';
 function renderIssues(){ const text=$('input').value; const r=analyze(text); $('score').textContent=r.score; $('score').className='score '+(r.score>=90?'good':r.score>=65?'mid':'bad'); $('tokens').textContent=r.tokens; $('errs').textContent=r.counts.errors; $('warns').textContent=r.counts.warnings; $('info').textContent=r.counts.infos; const box=$('issues'); box.innerHTML=r.issues.length?'':'<div class="issue">No issues found — this Markdown is clean.</div>'; for(const iss of r.issues){ const d=document.createElement('div'); d.className='issue '+iss.severity; d.innerHTML=`<code>${iss.rule}</code> <small>line ${iss.line}</small><br>${iss.message}`; box.appendChild(d); } }
